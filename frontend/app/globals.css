@@ -1,0 +1,28 @@
+@import "tailwindcss";
+
+:root {
+  --background: #f0f0f0;
+  --foreground: #333333;
+}
+
+/* Body default font fallback */
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-space-grotesk), system-ui, sans-serif;
+}
+
+/* Tailwind base utilities for your font vars */
+@layer utilities {
+  .font-space-grotesk {
+    font-family: var(--font-space-grotesk), system-ui, sans-serif;
+  }
+
+  .font-orbitron {
+    font-family: var(--font-orbitron), system-ui, sans-serif;
+  }
+
+  .font-bebas {
+    font-family: var(--font-bebas), system-ui, sans-serif;
+  }
+}

@@ -1,0 +1,185 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                   String        @id @default(uuid())
+  whatsappNumber       String        @unique
+  walletAddress        String        @unique
+  basename             String?       @unique
+  basenameVerified     Boolean       @default(false)
+  encryptedPrivateKey  String?       // Made optional for Privy users
+  publicKey            String?       // Made optional for Privy users
+  isActive             Boolean       @default(true)
+  
+  // Privy integration
+  privyUserId          String?       @unique
+  privyWalletAddress   String?       @unique
+  
+  // User info
+  firstName            String?
+  lastName             String?
+  email                String?
+  
+  // KYC information
+  kycVerified          Boolean       @default(false)
+  kycLevel             String        @default("NONE") // NONE, BASIC, VERIFIED, PREMIUM
+  kycData              Json?
+  
+  // Virtual bank account
+  virtualAccountNumber String?
+  virtualBankName      String?
+  virtualAccountRef    String?       @unique
+  
+  // Metadata
+  metadata             Json?
+  
+  createdAt            DateTime      @default(now())
+  updatedAt            DateTime      @updatedAt
+  
+  // Relations
+  virtualCards         VirtualCard[]
+  transactions         Transaction[]
+  sessions             Session[]
+  bankAccounts         BankAccount[]
+  
+  // Add indexes for frequently queried fields
+  @@index([whatsappNumber])
+  @@index([walletAddress])
+  @@index([basename])
+  @@index([privyUserId])
+  @@map("users")
+}
+
+model VirtualCard {
+  id              String            @id @default(uuid())
+  userId          String
+  cardNumber      String            @unique
+  tokenId         String            @unique
+  contractAddress String
+  balance         Decimal           @default(0) @db.Decimal(18, 0)
+  cNGNBalance     Decimal           @default(0) @db.Decimal(18, 8)
+  status          VirtualCardStatus @default(ACTIVE)
+  
+  // Mock card integration (no external service)
+  mockCardId           String?      @unique
+  
+  // Metadata
+  metadata        Json?
+  
+  lastUsedAt      DateTime?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+  
+  // Relations
+  user            User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions    Transaction[]
+  
+  // Add indexes
+  @@index([userId])
+  @@index([mockCardId])
+  @@index([status])
+  @@map("virtual_cards")
+}
+
+model Transaction {
+  id          String            @id @default(uuid())
+  userId      String
+  cardId      String?
+  type        TransactionType
+  amount      Decimal           @db.Decimal(18, 8)
+  currency    String            @default("CNGN")
+  txHash      String?           @unique
+  status      TransactionStatus @default(PENDING)
+  description String?
+  
+  // Mock transaction integration (no external service)
+  mockTransactionId       String? @unique
+  
+  // Metadata
+  metadata    Json?
+  
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+  
+  // Relations
+  user        User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  card        VirtualCard?      @relation(fields: [cardId], references: [id], onDelete: SetNull)
+  
+  // Add indexes
+  @@index([userId])
+  @@index([cardId])
+  @@index([status])
+  @@index([createdAt])
+  @@map("transactions")
+}
+
+model Session {
+  id          String   @id @default(uuid())
+  userId      String
+  sessionData Json
+  expiresAt   DateTime
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  // Relations
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@map("sessions")
+}
+
+model BankAccount {
+  id            String   @id @default(uuid())
+  userId        String
+  accountNumber String
+  bankName      String
+  bankCode      String
+  accountName   String
+  isActive      Boolean  @default(true)
+  isVerified    Boolean  @default(false)
+  
+  // Metadata
+  metadata      Json?
+  
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  
+  // Relations
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@unique([userId, accountNumber])
+  @@map("bank_accounts")
+}
+
+enum VirtualCardStatus {
+  ACTIVE
+  SUSPENDED
+  CLOSED
+}
+
+enum TransactionType {
+  ONRAMP
+  OFFRAMP
+  DEPOSIT
+  WITHDRAWAL
+  PAYMENT
+  REFUND
+  BRIDGE
+  TRANSFER
+}
+
+enum TransactionStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
